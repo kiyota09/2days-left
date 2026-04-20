@@ -275,7 +275,7 @@ Route::prefix('dashboard/hrm')->name('hrm.')->middleware(['auth', 'verified'])->
 
     // Analytics (page: analytics)
     Route::get('/analytics', [AnalyticsController::class, 'index'])
-        ->middleware('page.permission:analytics,view')
+        ->middleware(['page.permission:analytics,view', 'geofence'])
         ->name('analytics');
 
     // Positions (no page permission needed, used internally)
@@ -342,18 +342,18 @@ Route::prefix('dashboard/scm')->name('scm.')->middleware(['auth', 'verified', 'm
 | Financial Operations (FIN) Routes
 |--------------------------------------------------------------------------
 */
-Route::prefix('dashboard/fin')->name('fin.')->middleware(['auth', 'verified'])->group(function () {
+Route::prefix('dashboard/fin')->name('fin.')->middleware(['auth', 'verified', 'geofence'])->group(function () {
     Route::get('/interview', [InterviewController::class, 'index'])->name('interview.index');
     Route::get('/trainee', [TraineeController::class, 'index'])->name('trainee.index');
     Route::get('/access', [AccessController::class, 'index'])->name('access.index');
     Route::post('/access/update', [AccessController::class, 'update'])->name('access.update');
 
     Route::get('/manager', [FinDashboardController::class, 'managerDashboard'])
-        ->middleware(['module.access:FIN', 'position:manager'])
+        ->middleware(['module.access:FIN', 'position:manager', 'geofence'])
         ->name('manager.dashboard');
 
     Route::get('/staff', [FinDashboardController::class, 'staffDashboard'])
-        ->middleware(['module.access:FIN', 'position:staff'])
+        ->middleware(['module.access:FIN', 'position:staff', 'geofence'])
         ->name('employee.dashboard');
 });
 
@@ -362,14 +362,14 @@ Route::prefix('dashboard/fin')->name('fin.')->middleware(['auth', 'verified'])->
 | Manufacturing Plant (MAN) Routes
 |--------------------------------------------------------------------------
 */
-Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'module.access:MAN'])->group(function () {
+Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'module.access:MAN', 'geofence'])->group(function () {
     Route::get('/interview', [InterviewController::class, 'index'])->name('interview.index');
     Route::get('/trainee', [TraineeController::class, 'index'])->name('trainee.index');
     Route::get('/access', [AccessController::class, 'index'])->name('access.index');
 
     // Manager access control (supervisor management)
     // Accessible by manufacturing managers (position=manager) AND elevated secretaries/GMs with MAN module
-    Route::middleware(['can.access.man.manager'])->group(function () {
+    Route::middleware(['can.access.man.manager', 'geofence'])->group(function () {
         Route::get('/access/manage', [ManAccessController::class, 'index'])->name('access.manage');
         Route::post('/access/assign-supervisor', [ManAccessController::class, 'assignSupervisor'])->name('access.assign-supervisor');
         // Note: updateSupervisorRoles method is removed; no route needed.
@@ -377,12 +377,12 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
 
     // Staff dashboard entry point (redirects to role-specific dashboard or supervisor manager dashboard)
     Route::get('/staff', [ManDashboardController::class, 'staffDashboard'])
-        ->middleware(['module.access:MAN', 'position:staff'])
+        ->middleware(['module.access:MAN', 'position:staff', 'geofence'])
         ->name('employee.dashboard');
 
     // Manufacturing Manager Dashboard & Functions
     // Accessible by both 'manager' position users, manufacturing supervisors, AND elevated secretaries/GMs with MAN module
-    Route::middleware(['can.access.man.manager'])->group(function () {
+    Route::middleware(['can.access.man.manager', 'geofence'])->group(function () {
         Route::get('/', [ManufacturingManagerController::class, 'index'])->name('manager.dashboard');
         Route::get('/production', [ManufacturingManagerController::class, 'production'])->name('manager.production');
         Route::get('/rejected', [ManufacturingManagerController::class, 'rejected'])->name('manager.rejected');
@@ -392,9 +392,9 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
     });
 
     // Staff-specific routes (each role has its own sub-dashboard)
-    Route::middleware(['module.access:MAN', 'position:staff'])->group(function () {
+    Route::middleware(['module.access:MAN', 'position:staff', 'geofence'])->group(function () {
         Route::prefix('knitting-yarn')->name('staff.knitting-yarn.')->controller(KnittingYarnController::class)
-            ->middleware('man.role:knitting_yarn')
+            ->middleware(['man.role:knitting_yarn', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/knitting-yarn', 'knittingYarn')->name('page');
@@ -404,7 +404,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
             });
 
         Route::prefix('dyeing-color')->name('staff.dyeing-color.')->controller(DyeingColorController::class)
-            ->middleware('man.role:dyeing_color')
+            ->middleware(['man.role:dyeing_color', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/dyeing-color', 'dyeingColor')->name('page');
@@ -414,7 +414,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
             });
 
         Route::prefix('dyeing-fabric-softener')->name('staff.dyeing-fabric-softener.')->controller(DyeingFabricSoftenerController::class)
-            ->middleware('man.role:dyeing_fabric_softener')
+            ->middleware(['man.role:dyeing_fabric_softener', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/dyeing-fabric-softener', 'dyeingFabricSoftener')->name('page');
@@ -424,7 +424,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
             });
 
         Route::prefix('dyeing-squeezer')->name('staff.dyeing-squeezer.')->controller(DyeingSqueezerController::class)
-            ->middleware('man.role:dyeing_squeezer')
+            ->middleware(['man.role:dyeing_squeezer', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/dyeing-squeezer', 'dyeingSqueezer')->name('page');
@@ -434,7 +434,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
             });
 
         Route::prefix('dyeing-ironing')->name('staff.dyeing-ironing.')->controller(DyeingIroningController::class)
-            ->middleware('man.role:dyeing_ironing')
+            ->middleware( ['man.role:dyeing_ironing', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/dyeing-ironing', 'dyeingIroning')->name('page');
@@ -444,7 +444,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
             });
 
         Route::prefix('dyeing-forming')->name('staff.dyeing-forming.')->controller(DyeingFormingController::class)
-            ->middleware('man.role:dyeing_forming')
+            ->middleware(['man.role:dyeing_forming', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/dyeing-forming', 'dyeingForming')->name('page');
@@ -454,7 +454,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
             });
 
         Route::prefix('dyeing-packaging')->name('staff.dyeing-packaging.')->controller(DyeingPackagingController::class)
-            ->middleware('man.role:dyeing_packaging')
+            ->middleware(['man.role:dyeing_packaging', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/packaging', 'packaging')->name('page');
@@ -462,7 +462,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
             });
 
         Route::prefix('maintenance-checker')->name('staff.maintenance-checker.')->controller(MaintenanceCheckerController::class)
-            ->middleware('man.role:maintenance_checker')
+            ->middleware(['man.role:maintenance_checker', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/maintenance', 'maintenance')->name('page');
@@ -473,7 +473,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
             });
 
         Route::prefix('checker-quality')->name('staff.checker-quality.')->controller(CheckerQualityController::class)
-            ->middleware('man.role:checker_quality')
+            ->middleware(['man.role:checker_quality', 'geofence'])
             ->group(function () {
                 Route::get('/', 'index')->name('dashboard');
                 Route::get('/production', 'production')->name('production');
@@ -496,7 +496,7 @@ Route::prefix('dashboard/man')->name('man.')->middleware(['auth', 'verified', 'm
 | Warehouse Module
 |--------------------------------------------------------------------------
 */
-Route::prefix('dashboard/warehouse')->name('warehouse.')->middleware(['auth', 'verified', 'module.access:WAR'])->group(function () {
+Route::prefix('dashboard/warehouse')->name('warehouse.')->middleware(['auth', 'verified', 'module.access:WAR', 'geofence'])->group(function () {
     // General Warehouse Management
     Route::get('/', [WarehouseController::class, 'index'])->name('index');
     Route::post('/', [WarehouseController::class, 'store'])->name('store');
@@ -533,7 +533,7 @@ Route::prefix('dashboard/warehouse')->name('warehouse.')->middleware(['auth', 'v
 | Inventory Module
 |--------------------------------------------------------------------------
 */
-Route::prefix('dashboard/inventory')->name('inv.')->middleware(['auth', 'verified', 'module.access:INV'])->group(function () {
+Route::prefix('dashboard/inventory')->name('inv.')->middleware(['auth', 'verified', 'module.access:INV' , 'geofence'])->group(function () {
     Route::get('/', [InvDashboardController::class, 'managerDashboard'])->name('dashboard');
     Route::get('/materials', [MaterialController::class, 'material'])->name('materials');
     Route::post('/materials', [MaterialController::class, 'store'])->name('materials.store');
@@ -562,6 +562,9 @@ Route::prefix('dashboard/inventory')->name('inv.')->middleware(['auth', 'verifie
     Route::post('/product/{id}/update', [ProductController::class, 'update'])->name('manager.product.update');
     Route::delete('/product/image/{imageId}', [ProductController::class, 'destroyImage'])->name('manager.product.image.destroy');
     Route::delete('/product/{id}', [ProductController::class, 'destroy'])->name('manager.product.destroy');
+
+    // i add the edit view for material
+    Route::patch('/materials/{material}', [MaterialController::class, 'update'])->name('materials.update');
 });
 
 /*
